@@ -20,7 +20,7 @@ function ShuttapyMascot({
   const look = useRef({ x: 0, y: 0 }); // current eye offset (survives re-renders)
   const kick = useRef(null);
   const [bubbleVisible, setBubbleVisible] = useState(state === "greet");
-  const [bubbleLeaving, setBubbleLeaving] = useState(false);
+  const bubbleLeaving = state !== "greet";
 
   // follow only when nothing else is animating
   const canFollow = followCursor && state === "idle" && !poked;
@@ -60,11 +60,12 @@ function ShuttapyMascot({
     };
   }, [isTalking]);
 
-  allowRef.current = canFollow;
+  useEffect(() => {
+    allowRef.current = canFollow;
+  }, [canFollow]);
 
   useEffect(() => {
     if (NO_BLINK.has(state)) {
-      setBlink(false);
       return;
     }
     let cancelled = false;
@@ -167,28 +168,20 @@ function ShuttapyMascot({
     kick.current?.();
   }, [canFollow]);
 
-  /* Speech bubble: fades out smoothly when the greeting ends */
   useEffect(() => {
     if (state === "greet") {
-      setBubbleVisible(true);
-      setBubbleLeaving(false);
-      return;
+      const frame = requestAnimationFrame(() => setBubbleVisible(true));
+      return () => cancelAnimationFrame(frame);
     }
-    if (!bubbleVisible) return;
-    setBubbleLeaving(true);
-    const t = setTimeout(() => {
-      setBubbleVisible(false);
-      setBubbleLeaving(false);
-    }, 400);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const timer = setTimeout(() => setBubbleVisible(false), 400);
+    return () => clearTimeout(timer);
   }, [state]);
   return (
     <div
       ref={rootRef}
       onClick={handlePoke}
       style={{ "--size": `${size}px` }}
-      className={`shuttapy-mascot state-${state} ${blink ? "is-blinking" : ""} ${
+      className={`shuttapy-mascot state-${state} ${blink && !NO_BLINK.has(state) ? "is-blinking" : ""} ${
         poked ? "is-poked" : ""
       } ${isTalking ? "is-talking" : ""}`}
     >

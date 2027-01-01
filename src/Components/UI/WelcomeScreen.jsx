@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useShuttapyState } from "../../Hooks/useShuttapyState";
 import ShuttapyMascot from "./ShuttapyMascot";
 
@@ -7,17 +7,18 @@ function WelcomeScreen() {
     enable: ["greet"],
   });
 
-  const alreadyShownRef = useRef(
-    typeof window !== "undefined" &&
+  const [alreadyShown] = useState(
+    () =>
+      typeof window !== "undefined" &&
       sessionStorage.getItem("introShown") === "true",
   );
 
-  const [mounted, setMounted] = useState(!alreadyShownRef.current);
+  const [mounted, setMounted] = useState(!alreadyShown);
   const [exiting, setExiting] = useState(false);
   const [logoVisible, setLogoVisible] = useState(false);
 
   useEffect(() => {
-    if (alreadyShownRef.current) return;
+    if (alreadyShown) return;
 
     const raf = requestAnimationFrame(() => {
       setLogoVisible(true);
@@ -37,7 +38,7 @@ function WelcomeScreen() {
       clearTimeout(fadeTimer);
       clearTimeout(removeTimer);
     };
-  }, []);
+  }, [alreadyShown]);
 
   if (!mounted) return null;
 

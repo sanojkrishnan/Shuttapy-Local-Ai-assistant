@@ -3,160 +3,122 @@ import { API_CONFIG } from "../config/app";
 
 const apiClient = axios.create({
   baseURL: API_CONFIG.baseURL,
-  headers: { "Content-Type": "application/json" },
-  timeout: 5000,
+  timeout: API_CONFIG.timeout,
 });
 
-// Existing request interceptor
-apiClient.interceptors.request.use((config) => {
-  if (typeof FormData !== "undefined" && config.data instanceof FormData) {
-    config.headers.delete?.("Content-Type");
+export function describeError(error) {
+  const body = error.response?.data;
+  return (
+    body?.error?.message || body?.message || error.message || "Request failed"
+  );
+}
+
+async function checkStreamResponse(response) {
+  if (!response.ok) {
+    const fallback = "Request failed (HTTP " + response.status + ")";
+    const type = response.headers.get("content-type") || "";
+    if (!type.includes("application/json")) throw new Error(fallback);
+    const body = await response.json();
+    throw new Error(body.error?.message || body.message || fallback);
   }
+  if (!response.body)
+    throw new Error("The server returned no response stream.");
+}
 
-  return config;
-});
-
-// Existing response interceptor
-apiClient.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    const status = error.response?.status;
-    const message =
-      error.response?.data?.error?.message ||
-      error.response?.data?.message ||
-      error.message ||
-      "An unexpected error occurred";
-
-    if (status >= 500) {
-      console.error("Server error:", message);
-    } else if (!error.response) {
-      console.error("Network error:", message);
-    }
-
-    return Promise.reject(error);
-  },
-);
-
-// Existing API methods + generic streaming method
-export const api = {
-  get: (url, config) => apiClient.get(url, config).then((res) => res.data),
-
-  post: (url, data, config) =>
-    apiClient.post(url, data, config).then((res) => res.data),
-
-  put: (url, data, config) =>
-    apiClient.put(url, data, config).then((res) => res.data),
-
-  patch: (url, data, config) =>
-    apiClient.patch(url, data, config).then((res) => res.data),
-
-  delete: (url, config) =>
-    apiClient.delete(url, config).then((res) => res.data),
-
-  upload: (url, formData, config) =>
-    apiClient.post(url, formData, config).then((res) => res.data),
-
-  // Generic streaming POST request
-  // Generic streaming POST request
-  stream: async (url, data, onChunk, config = {}) => {
-    const baseURL = apiClient.defaults.baseURL || "";
-    const fullURL = `${baseURL.replace(/\/$/, "")}/${url.replace(/^\//, "")}`;
-
-    const controller = new AbortController();
-    const inactivityTimeout = config.timeout ?? 120000;
-    let timeoutId;
-    let timedOut = false;
-
-    const resetTimeout = () => {
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, inactivityTimeout);
-    };
-
-    const externalSignal = config.signal;
-    const abortFromExternalSignal = () => controller.abort();
-
-    if (externalSignal?.aborted) {
-      controller.abort();
-    } else {
-      externalSignal?.addEventListener("abort", abortFromExternalSignal, {
-        once: true,
-      });
-    }
-
-    const response = await fetch(fullURL, {
+/**
+ * Read UTF-8 incrementally. A cold model needs a longer deadline than a model
+ * already producing text. Both deadlines also cover stalled network reads.
+ * @param {string} path Relative API path.
+ * @param {object} data JSON request.
+ * @param {Function} onChunk Called for each decoded text fragment.
+ * @param {{signal?:AbortSignal}} options Pass the caller's cancellation signal.
+ * @returns {Promise<{reply:string}>} Complete text after a clean stream close.
+ * @throws {Error} HTTP failure, interrupted connection, cancellation or timeout.
+ */
+async function stream(path, data, onChunk, { signal, onActivity } = {}) {
+  const timeout = new AbortController();
+  const combined = signal
+    ? AbortSignal.any([signal, timeout.signal])
+    : timeout.signal;
+  let timer;
+  function setDeadline(milliseconds) {
+    clearTimeout(timer);
+    timer = setTimeout(() => timeout.abort(), milliseconds);
+  }
+  try {
+    setDeadline(API_CONFIG.firstOutputMs);
+    const response = await fetch(new URL(path, API_CONFIG.baseURL), {
       method: "POST",
       headers: {
+        Accept: "application/x-ndjson",
         "Content-Type": "application/json",
-        ...config.headers,
       },
       body: JSON.stringify(data),
-      signal: controller.signal,
-    }).catch((error) => {
-      if (timedOut) {
-        throw new Error("Stream timed out because no response data arrived.");
-      }
-      throw error;
+      signal: combined,
     });
-
+    await checkStreamResponse(response);
+    const reader = response.body
+      .pipeThrough(new TextDecoderStream())
+      .getReader();
+    let reply = "",
+      buffer = "";
+    const events = response.headers.get("content-type")?.includes("ndjson");
     try {
-      if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(detail || `Request failed: ${response.status}`);
-      }
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) {
+          if (events) throw new Error("Stream interrupted before completion.");
+          return { reply };
+        }
 
-      if (!response.body) {
-        throw new Error("The server did not return a response stream.");
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let fullReply = "";
-
-      resetTimeout();
-
-      try {
-        while (true) {
-          const { value, done } = await reader.read();
-
-          if (done) break;
-
-          resetTimeout();
-
-          const chunk = decoder.decode(value, { stream: true });
-
-          if (chunk) {
-            fullReply += chunk;
-            onChunk?.(chunk);
+        if (!events) {
+          setDeadline(API_CONFIG.streamIdleMs);
+          reply += value;
+          onChunk(value);
+          continue;
+        }
+        // A transport chunk can contain a partial event or several complete lines.
+        buffer += value;
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+        for (const line of lines) {
+          const event = JSON.parse(line);
+          if (event.type === "error") throw new Error(event.message);
+          if (event.type === "done") return { reply, sources: event.sources };
+          if (event.type === "activity") {
+            setDeadline(API_CONFIG.firstOutputMs);
+            onActivity?.(event.label);
+          }
+          if (event.type === "text") {
+            setDeadline(API_CONFIG.streamIdleMs);
+            reply += event.chunk;
+            onChunk(event.chunk);
           }
         }
-
-        const remaining = decoder.decode();
-
-        if (remaining) {
-          fullReply += remaining;
-          onChunk?.(remaining);
-        }
-
-        return { reply: fullReply };
-      } catch (error) {
-        if (timedOut) {
-          throw new Error(
-            "Stream timed out because no new response data arrived.",
-          );
-        }
-        throw error;
-      } finally {
-        clearTimeout(timeoutId);
-        reader.releaseLock();
       }
     } finally {
-      clearTimeout(timeoutId);
-      externalSignal?.removeEventListener("abort", abortFromExternalSignal);
+      reader.releaseLock();
     }
-  },
-};
+  } catch (error) {
+    if (timeout.signal.aborted)
+      throw new Error("The reply timed out. Check Ollama and retry.", {
+        cause: error,
+      });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    timeout.abort();
+  }
+}
 
+const responseBody = (response) => response.data;
+export const api = {
+  get: (url, config) => apiClient.get(url, config).then(responseBody),
+  post: (url, data, config) =>
+    apiClient.post(url, data, config).then(responseBody),
+  patch: (url, data, config) =>
+    apiClient.patch(url, data, config).then(responseBody),
+  delete: (url, config) => apiClient.delete(url, config).then(responseBody),
+  stream,
+};
 export default apiClient;

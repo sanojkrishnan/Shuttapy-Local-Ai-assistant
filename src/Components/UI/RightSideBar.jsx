@@ -1,28 +1,28 @@
 import { useEffect, useState } from "react";
-import { DOT, HEAD, LINE, MUTE, PANEL, PERMS } from "../../Utils/UIElements";
+import { HEAD, LINE, MUTE, PANEL, PERMS } from "../../Utils/UIElements";
 import {
   Activity,
-  Brain,
+  PanelRightOpen,
+  X,
   ChevronDown,
   Laptop,
   ShieldCheck,
 } from "lucide-react";
-import { DEMO_MEMORIES, DEMO_TRACE } from "../../Utils/Demo";
+import MemoryPanel from "./MemoryPanel";
 import SystemStats from "./SystemStatus";
 import GlobalGpuPanel from "./GlobalGpuPanel";
 import Dropdown from "./DropDown";
 import { fetchSystemResources } from "../../redux/slice/systemResourceSlice";
-import { useDispatch } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
 
-function RightSideBar() {
+function RightSideBar({model}) {
   const [permissionOpen, setPermissionOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
-  const [memoryOpen, setMemoryOpen] = useState(false);
-  const [trace] = useState(DEMO_TRACE);
-  const [memories] = useState(DEMO_MEMORIES);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const activity = useSelector((state) => state.messages.pending?.activity);
   const dispatch = useDispatch();
 
-  const [used] = useState("Local model");
+  const used=model||"Local model";
 
   useEffect(() => {
     dispatch(fetchSystemResources());
@@ -31,11 +31,31 @@ function RightSideBar() {
   }, [dispatch]);
   return (
     <>
+      <button
+        type="button"
+        aria-label="Open activity and memory"
+        title="Open activity and memory"
+        aria-expanded={drawerOpen}
+        onClick={() => setDrawerOpen(true)}
+        className="fixed right-2 bottom-1 z-20 grid size-8 place-items-center rounded-xl bg-violet-600 text-white xl:hidden"
+      >
+        <PanelRightOpen size={17} />
+      </button>
+      {drawerOpen && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-40 bg-black/25 xl:hidden"
+          onClick={() => setDrawerOpen(false)}
+        />
+      )}
       <aside
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setDrawerOpen(false);
+        }}
         aria-label="Activity"
         className={`
           custom-scrollbar
-          hidden flex-col
+          ${drawerOpen ? "fixed inset-y-0 right-0 z-40 flex w-72 max-w-full xl:static xl:w-auto xl:z-auto" : "hidden"} min-h-0 min-w-0 flex-col
           overflow-auto
           border-l p-4
           xl:flex
@@ -43,7 +63,18 @@ function RightSideBar() {
           ${LINE}
         `}
       >
-        {/* ACTIVITY */}
+        {drawerOpen && (
+          <button
+            autoFocus
+            type="button"
+            title="Close sidebar"
+            aria-label="Close sidebar"
+            onClick={() => setDrawerOpen(false)}
+            className="self-end p-2 xl:hidden"
+          >
+            <X size={16} />
+          </button>
+        )}
 
         <section
           className={`
@@ -88,104 +119,13 @@ function RightSideBar() {
               </p>
             )}
 
-            {trace.length === 0 ? (
-              <p
-                className={`
-                text-[13px]
-                leading-snug
-                ${MUTE}
-              `}
-              >
-                The plan and tool activity will appear here while the local AI
-                agent works.
-              </p>
-            ) : (
-              <ul
-                className="
-                grid list-none
-                gap-2 p-0 text-sm
-              "
-              >
-                {trace.map((item) => (
-                  <li
-                    key={item.id}
-                    className="
-                    flex items-center
-                    gap-2.5
-                  "
-                  >
-                    <span
-                      className={`
-                      h-2.5 w-2.5
-                      shrink-0 rounded-full
-                      ${DOT[item.status]}
-                    `}
-                    />
-
-                    {item.label}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <p role="status" className="text-sm">
+              {activity || "No active request."}
+            </p>
           </div>
         </section>
 
-        {/* MEMORY */}
-
-        <section
-          className={`
-            border-t ${memoryOpen && "pb-4"}
-            ${LINE}
-          `}
-        >
-          <button
-            onClick={() => setMemoryOpen((prev) => !prev)}
-            className={`
-              py-4 w-full flex items-center justify-between cursor-pointer
-              gap-2 text-[15px]
-              ${HEAD}
-            `}
-          >
-            <h2
-              className={`
-             flex gap-2 items-center
-              ${HEAD}
-            `}
-            >
-              <Brain size={16} />
-              Memory
-            </h2>
-            <ChevronDown
-              size={22}
-              aria-hidden="true"
-              className={`transition-transform duration-200 ${memoryOpen ? "rotate-180" : ""}`}
-            />
-          </button>
-          <div className={`${memoryOpen ? "block" : "hidden"}`}>
-            {memories.length === 0 ? (
-              <p
-                className={`
-                text-[13px]
-                leading-snug
-                ${MUTE}
-              `}
-              >
-                Saved memories will appear here.
-              </p>
-            ) : (
-              <ul
-                className="
-                grid list-none
-                gap-2 p-0 text-sm
-              "
-              >
-                {memories.map((memory, index) => (
-                  <li key={index}>{memory}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </section>
+        <MemoryPanel />
 
         {/* PERMISSIONS */}
 

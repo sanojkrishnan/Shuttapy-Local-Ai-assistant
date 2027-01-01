@@ -1,11 +1,5 @@
-import { createContext, useContext, useEffect, useState } from "react";
-
-const ThemeContext = createContext();
-
-export function useTheme() {
-  return useContext(ThemeContext);
-}
-
+import { useEffect, useState } from "react";
+import { ThemeContext } from "../../Hooks/useTheme";
 export default function ThemeProvider({ children }) {
   const [dark, setDark] = useState(() => {
     const savedTheme = localStorage.getItem("theme");

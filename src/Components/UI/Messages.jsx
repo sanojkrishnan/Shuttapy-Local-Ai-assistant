@@ -1,37 +1,15 @@
+import CitedAnswer from "./CitedAnswer";
 import { LINE, PANEL } from "../../Utils/UIElements";
-import { useSelector } from "react-redux";
 import ChatLoading from "./ChatLoading";
-import useNotifications from "../../Hooks/useNotifications";
-import { useEffect } from "react";
-
-function Messages({ chat }) {
-  const { permissionMessage, errorMessage, isChatMessageLoading, chatMessage } =
-    useSelector((state) => state.messages);
-
-  const { notify } = useNotifications();
-  const messages = chat?.messages ?? [];
-
-  useEffect(() => {
-    if (!errorMessage && !permissionMessage) return;
-
-    if (errorMessage) {
-      notify({
-        title: "Something Went Wrong...!",
-        message: errorMessage,
-        type: "error",
-      });
-    }
-
-    if (permissionMessage) {
-      notify({
-        title: "Permission Required",
-        message: permissionMessage,
-        type: "confirm",
-        needsAction: true,
-      });
-    }
-  }, [errorMessage, permissionMessage, notify]);
-
+function Messages({ chat, history }) {
+  const { streaming, failed, busy, send } = history;
+  const messages = (chat?.messages || []).filter(
+    (message) => message.requestId !== streaming?.requestId,
+  );
+  const last = messages.at(-1),
+    user = messages.at(-2);
+  if (streaming) messages.push({ role: "user", content: streaming.message });
+  const retryable = chat?.canRetry;
   function renderAssistantBubble(content, loading = false) {
     return (
       <div className="flex items-start gap-2.5">
@@ -48,7 +26,14 @@ function Messages({ chat }) {
             ${LINE}
           `}
         >
-          {content || (loading ? <ChatLoading /> : null)}
+          {content ||
+            (loading ? (
+              streaming.activity ? (
+                <span role="status">{streaming.activity}</span>
+              ) : (
+                <ChatLoading />
+              )
+            ) : null)}
         </div>
       </div>
     );
@@ -56,17 +41,12 @@ function Messages({ chat }) {
 
   return (
     <>
-      {messages.map((message, index) => {
+      {messages.map((message) => {
         const isUser = message.role === "user";
-
-        // Hide any old empty placeholder created by the previous hook.
-        if (!isUser && !message.content && isChatMessageLoading) {
-          return null;
-        }
 
         return (
           <div
-            key={index}
+            key={message._id || streaming.requestId}
             className={`flex items-start gap-2.5 ${
               isUser ? "justify-end" : ""
             }`}
@@ -85,14 +65,40 @@ function Messages({ chat }) {
                 }
               `}
             >
-              {message.content}
+              {isUser ? message.content : <CitedAnswer message={message} />}
+              {message.status && message.status !== "completed" && (
+                <small className="block italic">{message.status}</small>
+              )}
             </div>
           </div>
         );
       })}
 
       {/* One temporary assistant bubble for the incoming stream. */}
-      {isChatMessageLoading && renderAssistantBubble(chatMessage, true)}
+      {streaming && renderAssistantBubble(streaming.content, true)}
+      {failed && <p role="alert">{failed.reason}</p>}
+      {!busy && retryable && (
+        <button
+          className="text-sm underline"
+          onClick={() =>
+            send(user.content, user.requestId, last.status === "completed")
+          }
+        >
+          {last.status === "completed" ? "Regenerate" : "Retry response"}
+        </button>
+      )}
+      {failed &&
+        !failed.hasAttachment &&
+        !busy &&
+        failed.requestId !== last?.requestId && (
+          <button
+            onClick={() =>
+              send(failed.message, failed.requestId, failed.regenerate)
+            }
+          >
+            Retry send
+          </button>
+        )}
     </>
   );
 }

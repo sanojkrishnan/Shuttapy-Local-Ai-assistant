@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Sun } from "lucide-react";
-import { useTheme } from "./ThemeProvider";
+import { useTheme } from "../../Hooks/useTheme";
 
 const THEME_TRANSITION_DELAY = 500;
 
@@ -88,7 +88,7 @@ export default function ThemeToggle() {
             }`}
             style={{ "--x": `${origin.x}px`, "--y": `${origin.y}px` }}
           />,
-          document.body
+          document.body,
         )}
     </div>
   );

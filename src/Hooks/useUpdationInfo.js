@@ -1,13 +1,14 @@
 import { useEffect } from "react";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { ollamaUpdateCheck } from "../redux/slice/updateInfoSlice";
 
 export default function useUpdationInfo() {
+  const local = useSelector((state) => state.messages.researchMode === "local");
   const dispatch = useDispatch();
 
   useEffect(() => {
-    dispatch(ollamaUpdateCheck());
-  }, [dispatch]);
+    if (!local) dispatch(ollamaUpdateCheck());
+  }, [dispatch, local]);
 
   return;
 }

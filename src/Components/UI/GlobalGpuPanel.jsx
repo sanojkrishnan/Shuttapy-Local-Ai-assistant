@@ -93,7 +93,7 @@ function PermissionControl({ permitted, onChange, rate }) {
             className="text-emerald-500"
             aria-hidden="true"
           />
-          Shuttapy can use global GPU
+          Simulate GPU activity
         </span>
         <span className="text-[11px] text-red-500">Revoke</span>
       </Button>
@@ -104,9 +104,8 @@ function PermissionControl({ permitted, onChange, rate }) {
     return (
       <div className={`rounded-xl border p-3 text-xs ${LINE}`}>
         <p className="mb-2 leading-relaxed">
-          Shuttapy will be able to run jobs on a rented GPU. Billing is about{" "}
-          <strong>${rate.toFixed(2)}/hr</strong> while it is in use. You can
-          revoke at any time.
+          Simulation only. No hardware is rented or billed. Example rate{" "}
+          <strong>${rate.toFixed(2)}/hr</strong> during simulated use.
         </p>
         <div className="flex gap-2">
           <button
@@ -140,7 +139,7 @@ function PermissionControl({ permitted, onChange, rate }) {
       className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 py-2.5 text-xs font-medium text-white transition-colors hover:bg-violet-700"
     >
       <ShieldOff size={16} aria-hidden="true" />
-      Allow Shuttapy to use global GPU
+      Start simulation
     </button>
   );
 }
@@ -213,13 +212,13 @@ export default function GlobalGpuPanel() {
 
   return (
     <section
-      aria-label="Global GPU"
+      aria-label="Global GPU (simulation)"
       className={`rounded-2xl border p-2 py-4 ${PANEL} ${LINE}`}
     >
       {/* header */}
       <div className="flex items-center mb-4 justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide opacity-70">
-          <Cloud size={14} aria-hidden="true" /> Global GPU
+          <Cloud size={14} aria-hidden="true" /> Global GPU (simulation)
         </h3>
         <p className="text-[11px]">
           <StatusPill status={status} />

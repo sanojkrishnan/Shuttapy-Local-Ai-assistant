@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const PREFERRED = [
-  "Microsoft Aria", "Microsoft Jenny", "Microsoft Zira",
-  "Samantha", "Karen", "Tessa", "Veena", "Heera",
-  "Google UK English Female", "Google US English",
+  "Microsoft Aria",
+  "Microsoft Jenny",
+  "Microsoft Zira",
+  "Samantha",
+  "Karen",
+  "Tessa",
+  "Veena",
+  "Heera",
+  "Google UK English Female",
+  "Google US English",
 ];
 
 function pickVoice(voices, lang = "en") {
@@ -26,7 +33,10 @@ function pickVoice(voices, lang = "en") {
 
 // split into short chunks so Chrome doesn't cut off long speech
 function chunkText(text, max = 180) {
-  const clean = text.replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();
+  const clean = text
+    .replace(/[*_`#>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   const sentences = clean.match(/[^.!?]+[.!?]*/g) || [clean];
   const chunks = [];
   let cur = "";
@@ -74,7 +84,7 @@ export function useShuttapyVoice({
   }, [supported]);
 
   const next = useCallback(
-    (token) => {
+    function advance(token) {
       if (token !== tokenRef.current) return;
       const text = queueRef.current.shift();
       if (!text) {
@@ -88,10 +98,10 @@ export function useShuttapyVoice({
       u.rate = rate;
       u.volume = volume;
       u.onstart = () => setSpeaking(true);
-      u.onend = () => next(token);
+      u.onend = () => advance(token);
       u.onerror = (e) => {
         if (e.error === "canceled" || e.error === "interrupted") return;
-        next(token);
+        advance(token);
       };
       currentRef.current = u;
       window.speechSynthesis.speak(u);
@@ -115,7 +125,10 @@ export function useShuttapyVoice({
     [supported, next],
   );
 
-  useEffect(() => () => supported && window.speechSynthesis.cancel(), [supported]);
+  useEffect(
+    () => () => supported && window.speechSynthesis.cancel(),
+    [supported],
+  );
 
   return { speak, stop, speaking, supported };
 }

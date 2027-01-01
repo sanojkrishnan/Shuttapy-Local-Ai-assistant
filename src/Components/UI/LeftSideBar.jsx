@@ -1,5 +1,7 @@
-import { Dot, Plus, Trash2 } from "lucide-react";
-import { HEAD, LINE, MUTE, PANEL, PAPER } from "../../Utils/UIElements";
+import { useState } from "react";
+import ConversationHistory from "./ConversationHistory";
+import { Plus } from "lucide-react";
+import { HEAD, LINE, MUTE, PANEL } from "../../Utils/UIElements";
 import { MODES } from "../../Utils/Modes";
 import { focus } from "../../TailwindElements/tailwindClass";
 import { Button } from "./Button";
@@ -9,14 +11,9 @@ import { useShuttapyState } from "../../Hooks/useShuttapyState";
 import ThemeToggle from "./ThemeToggle";
 import UpdateChecker from "./UpdateChecker";
 
-function LeftSideBar({
-  chats,
-  chat,
-  setActiveId,
-  createNewChat,
-  mode,
-  setMode,
-}) {
+function LeftSideBar({ history, mode, setMode }) {
+  const { setActiveId, createNewChat } = history;
+  const [open, setOpen] = useState(false);
   const { state, talking } = useShuttapyState({
     enable: ["error", "sleep", "success"],
   });
@@ -24,10 +21,18 @@ function LeftSideBar({
   return (
     <>
       {/* LEFT SIDEBAR */}
+      <button
+        title="Toggle history" aria-label="Toggle history"
+        aria-expanded={open}
+        className="md:hidden fixed bottom-1 left-1 z-40 bg-violet-600 text-white px-2 rounded-xl"
+        onClick={() => setOpen(!open)}
+      >
+        {open ? "Close" : "Chats"}
+      </button>
       <aside
         className={`
            z-20
-    hidden flex-col gap-3 overflow-auto
+    ${open ? "fixed inset-y-0 left-0 flex w-72 pb-12 md:static md:w-auto" : "hidden"} min-h-0 min-w-0 flex-col gap-2 overflow-y-auto
     border-r p-2 md:flex custom-scrollbar
     ${PANEL}
     ${LINE}
@@ -55,7 +60,10 @@ function LeftSideBar({
 
         {/* MODES */}
 
-        <nav aria-label="Modes" className="flex flex-col gap-0.5">
+        <nav
+          aria-label="Modes"
+          className="custom-scrollbar flex min-h-12 max-h-[43dvh] shrink flex-col gap-0.5 overflow-y-auto"
+        >
           {Object.entries(MODES).map(([key, value]) => (
             <button
               key={key}
@@ -63,7 +71,7 @@ function LeftSideBar({
               onClick={() => setMode(key)}
               className={`
                 flex items-center gap-2.5
-                rounded-xl px-2.5 py-2
+                shrink-0 rounded-xl px-2.5 py-1.5
                 text-left text-[14.5px] cursor-pointer
                 ${focus}
                 ${
@@ -83,52 +91,23 @@ function LeftSideBar({
         {/* NEW CHAT */}
 
         <Button
-          onClick={createNewChat}
-          className={`flex items-center justify-center
-          `}
+          onClick={() => {
+            createNewChat();
+            setOpen(false);
+          }}
+          className="shrink-0 justify-center"
         >
           <Plus size={16} />
           New chat
         </Button>
 
-        {/* CHAT LIST */}
-        <div>
-          <p className="mt-4 mb-2 pb-2 border-b-[0.5px] border-gray-300 dark:border-gray-700 flex">
-            <Dot /> History
-          </p>
-
-          <div
-            aria-label="Chats"
-            className=" max-h-48
-            flex min-h-0 flex-col gap-0.5
-            overflow-auto
-            custom-scrollbar
-          "
-          >
-            <div>
-              {chats.map((currentChat) => (
-                <div
-                  key={currentChat.id}
-                  aria-current={currentChat.id === chat.id}
-                  onClick={() => setActiveId(currentChat.id)}
-                  className={`
-                truncate rounded-lg
-                px-2.5 py-1.5
-                text-left text-[13.5px]
-                flex items-center justify-between
-                ${focus}
-                ${currentChat.id === chat.id ? `${PAPER} text-inherit` : MUTE}
-              `}
-                >
-                  <div>{currentChat.title}</div>
-                  <Button className="text-center p-1 m-0 ">
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <ConversationHistory
+          history={history}
+          onSelect={(id) => {
+            setActiveId(id);
+            setOpen(false);
+          }}
+        />
       </aside>
     </>
   );

@@ -1,24 +1,19 @@
 import { RotateCwClock } from "lucide-react";
 import { Button } from "./Button";
-import useUpdationInfo from "../../Hooks/useUpdationInfo";
-import { useSelector } from "react-redux";
-
+import { useDispatch, useSelector } from "react-redux";
+import { ollamaUpdateCheck } from "../../redux/slice/updateInfoSlice";
 function UpdateChecker() {
-  const updateCheck = useUpdationInfo();
-
-  const { ollamaUpdate, ollamaUpdateError, modelUpdate, ollamaUpdateLoading } = useSelector(
-    (state) => state.update,
-  );
-
-  const handleCheckForUpdate = () => {
-    updateCheck;
-  };
+  const dispatch = useDispatch();
+  const busy = useSelector((s) => s.update.ollamaUpdateLoading);
+  if (useSelector((state) => state.messages.researchMode === "local"))
+    return null;
   return (
     <>
       <Button
         className="w-fit h-fit p-2"
         title="Check for updates"
-        onClick={handleCheckForUpdate()}
+        disabled={busy}
+        onClick={() => dispatch(ollamaUpdateCheck())}
       >
         <RotateCwClock className=" size-5" />
       </Button>

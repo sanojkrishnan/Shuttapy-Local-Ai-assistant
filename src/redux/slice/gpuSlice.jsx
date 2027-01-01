@@ -76,7 +76,7 @@ const gpuSlice = createSlice({
         },
       }),
       reducer(state, action) {
-        const { r1, r2, r3, r4 } = action.payload;
+        const { r1, r2, r3 } = action.payload;
         const sel = getOption(state.gpuId);
         const s = state.gpu;
 

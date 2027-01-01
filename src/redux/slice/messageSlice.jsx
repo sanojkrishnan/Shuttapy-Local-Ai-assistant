@@ -1,77 +1,33 @@
-import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { extractError } from "../../Utils/errorExtractor";
-import { messageAPI } from "../../services/messageServise";
-import { getErrorMessage } from "../../Utils/getErrorMessage";
-
-const initialState = {
-  chatMessage: null,
-  permissionMessage: null,
-  logMessage: null,
-  errorMessage: null,
-  isChatMessageLoading: false,
-};
-
-export const fetchResponse = createAsyncThunk(
-  "message/fetchResponse",
-  async ({ message }, { rejectWithValue, dispatch }) => {
-    try {
-      return await messageAPI.fetchResponse(message, (chunk) => {
-        dispatch(appendChatChunk(chunk));
-      });
-    } catch (err) {
-      return rejectWithValue(extractError(err, "Connection lost"));
-    }
-  },
-);
-
+import { createSlice } from "@reduxjs/toolkit";
 const messageSlice = createSlice({
-  name: "message",
-  initialState,
-  reducers: {
-    appendChatChunk(state, action) {
-      state.chatMessage = (state.chatMessage || "") + action.payload;
-    },
-
-    clearError(state) {
-      state.errorMessage = null;
-      state.logMessage = null;
-    },
-
-    clearState(state) {
-      state.chatMessage = null;
-      state.logMessage = null;
-      state.permissionMessage = null;
-    },
-    clearChatMessage(state) {
-      state.chatMessage = "";
-    },
+  name: "messages",
+  initialState: {
+    researchMode: localStorage.getItem("shuttapy.researchMode") || "auto",
+    pending: null,
+    error: null,
   },
-  extraReducers: (builder) => {
-    builder
-      .addCase(fetchResponse.pending, (state) => {
-        state.isChatMessageLoading = true;
-        state.errorMessage = null;
-        state.chatMessage = "";
-      })
-      .addCase(fetchResponse.fulfilled, (state, action) => {
-        state.isChatMessageLoading = false;
-
-        // Keep the final complete reply as a fallback.
-        state.chatMessage =
-          action.payload?.reply ??
-          action.payload?.data?.reply ??
-          state.chatMessage;
-
-        state.permissionMessage = action.payload?.permission ?? null;
-      })
-      .addCase(fetchResponse.rejected, (state, action) => {
-        state.isChatMessageLoading = false;
-        state.errorMessage = getErrorMessage(action.payload);
-      });
+  reducers: {
+    setMode(state, { payload }) {
+      state.researchMode = payload;
+    },
+    activity(state, { payload }) {
+      if (state.pending?.requestId === payload.id)
+        state.pending.activity = payload.label;
+    },
+    start(state, { payload }) {
+      state.pending = { ...payload, content: "" };
+      state.error = null;
+    },
+    append(state, { payload }) {
+      if (state.pending?.requestId === payload.id)
+        state.pending.content += payload.chunk;
+    },
+    finish(state, { payload }) {
+      state.pending = null;
+      state.error = payload || null;
+    },
   },
 });
-
-export const { clearError, clearState, appendChatChunk, clearChatMessage } =
+export const { activity, setMode, start, append, finish } =
   messageSlice.actions;
-
 export default messageSlice.reducer;

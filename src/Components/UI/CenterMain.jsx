@@ -1,53 +1,44 @@
+import PanelControl from "./PanelControl";
 import NewChat from "./NewChat";
 import Header from "./Header";
 import Messages from "./Messages";
 import Composer from "./Composer";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-function CenterMain({
-  mode,
-  setMode,
-  DefaultMode,
-  chat,
-  addMessages,
-  setShowConfirmation,
-  createNewChat,
-}) {
+function CenterMain({ panels, mode, setMode, DefaultMode, history }) {
+  const { chat } = history;
   const scrollRef = useRef(null); // the scrolling container
-  const messagesEndRef = useRef(null); // bottom of the messages
   const [atBottom, setAtBottom] = useState(true);
 
   function handleScroll() {
-    const el = scrollRef.current;
-    if (!el) return;
+    const container = scrollRef.current;
+    if (!container) return;
     // 40px tolerance so "almost at bottom" counts as bottom
-    setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40);
+    following.current=container.scrollHeight-container.scrollTop-container.clientHeight<40;setAtBottom(following.current);
   }
 
   function scrollToBottom() {
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
-      behavior: "smooth",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",
     });
   }
 
-  useEffect(() => {
-    const container = scrollRef.current;
-    if (!container) return;
-
-    container.scrollTo({
-      top: container.scrollHeight,
-      behavior: "smooth",
-    });
-  }, [chat]);
-
-  return (
-    <>
-      <main className="flex h-full min-h-0 min-w-0 flex-col items-center overflow-hidden">
+  const following=useRef(true);
+useLayoutEffect(()=>{
+const container=scrollRef.current;
+following.current=true;
+container.scrollTop=container.scrollHeight;
+const observer=new ResizeObserver(()=>{if(following.current)container.scrollTop=container.scrollHeight});
+observer.observe(container.firstElementChild);
+return ()=>observer.disconnect();
+},[chat?._id]);
+return (<>
+      <main className="relative flex h-full min-h-0 min-w-0 flex-col items-center overflow-hidden">
         {/* HEADER */}
-        <div className="w-full">
+        <div className="flex w-full items-center gap-1 px-2"><PanelControl side="left" panels={panels}/><div className="min-w-0 flex-1">
           <Header mode={mode} setMode={setMode} DefaultMode={DefaultMode} />
-        </div>
+</div><PanelControl side="right" panels={panels}/></div>
 
         {/* CONVERSATION */}
         <div
@@ -57,30 +48,35 @@ function CenterMain({
             flex-1 overflow-auto
             px-5 py-6
             custom-scrollbar
-            mb-6
+            mb-1
             w-full
           "
         >
-          <div className="mx-auto flex max-w-175 flex-col gap-4 w-full">
+          <div className="mx-auto flex max-w-[1060px] flex-col gap-4 w-full">
             {/* EMPTY STATE */}
+            {history.issue && (
+              <button role="alert" onClick={history.reload}>
+                {history.issue} - Retry
+              </button>
+            )}
+            {history.loading && <p>Loading conversation...</p>}
+            {chat?.more && (
+              <button disabled={history.older} onClick={history.loadOlder}>
+                Load older messages
+              </button>
+            )}
             <NewChat chat={chat} DefaultMode={DefaultMode} mode={mode} />
 
             {/* MESSAGES */}
-            <Messages chat={chat} setShowConfirmation={setShowConfirmation} />
-
-            {/* bottom marker */}
-            <div ref={messagesEndRef} />
+            <Messages history={history} chat={chat} />
           </div>
         </div>
 
         {/* COMPOSER */}
         <Composer
-          DefaultMode={DefaultMode}
-          addMessages={addMessages}
+          history={history}
           showScrollBtn={!atBottom}
           onScrollToBottom={scrollToBottom}
-          chat={chat}
-          createNewChat={createNewChat}
         />
       </main>
     </>

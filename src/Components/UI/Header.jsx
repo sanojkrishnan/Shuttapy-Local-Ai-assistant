@@ -35,8 +35,8 @@ function Header({ mode, setMode, DefaultMode }) {
       <header
         className={`
             flex items-center justify-between
-            gap-3 border-b
-            px-5 py-3.5
+            gap-2 overflow-x-auto border-b
+            px-1 py-2
             ${LINE}
           `}
       >
@@ -47,7 +47,7 @@ function Header({ mode, setMode, DefaultMode }) {
           className={`
               rounded-lg border
               px-2 py-1.5
-              md:hidden
+              
               ${PANEL}
               ${LINE}
             `}
@@ -92,7 +92,7 @@ function Header({ mode, setMode, DefaultMode }) {
         </span>
 
         <span
-          className={`flex rounded-xl border-3 border-amber-100 p-1 px-2 items-center gap-1.5 text-[12px] font-semibold ${
+          className={`hidden lg:flex rounded-xl border-3 border-amber-100 p-1 px-2 items-center gap-1.5 text-[12px] font-semibold ${
             permitted ? " bg-red-500 text-white" : "opacity-30"
           }`}
         >

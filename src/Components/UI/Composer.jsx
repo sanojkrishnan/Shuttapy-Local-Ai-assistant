@@ -1,47 +1,74 @@
-import { ArrowUp, ChevronDown, Mic, Paperclip, Volume2 } from "lucide-react";
-import Dropdown from "./DropDown";
-import { iconBtn } from "../../TailwindElements/tailwindClass";
+import ModelSelect from "./ModelSelect";
+import { ArrowUp, ChevronDown, Paperclip } from "lucide-react";
+import { useDispatch, useSelector } from "react-redux";
+import { setMode } from "../../redux/slice/messageSlice";
+import { focus, iconBtn } from "../../TailwindElements/tailwindClass";
 import { LINE, PANEL } from "../../Utils/UIElements";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import useFileMethods from "../../Hooks/useFileMethods";
 import FilePreview from "./FilePreview";
 import { Button } from "./Button";
 
-function Composer({
-  addMessages,
-  showScrollBtn,
-  onScrollToBottom,
-  chat,
-  createNewChat,
-}) {
-  const [listening, setListening] = useState(false);
-  const [speak, setSpeak] = useState(false);
-
+function Composer({ history, showScrollBtn, onScrollToBottom }) {
+  const dispatch = useDispatch();
+  const mode = useSelector((state) => state.messages.researchMode);
   const fileRef = useRef(null);
-  const taRef = useRef(null);
+  const textareaRef = useRef(null);
 
-  const { handleFileSelect, removeFile, handleSend, files, text, setText } =
-    useFileMethods({ chat, createNewChat, addMessages }); //useFileMethods is a custom hook that handles file selection and removal, as well as sending messages with files attached.
+  const {
+    fileError,
+    handleFileSelect,
+    removeFile,
+    handleSend,
+    files,
+    text,
+    setText,
+  } = useFileMethods(history);
 
   useEffect(() => {
-    taRef.current?.focus();
+    textareaRef.current?.focus();
   }, []);
 
   useEffect(() => {
-    const el = taRef.current;
-    if (!el) return;
-    el.style.height = "auto"; // reset so it can shrink too
-    el.style.height = `${el.scrollHeight}px`; // grow to fit content
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto"; // reset so it can shrink too
+    textarea.style.height = `${textarea.scrollHeight}px`; // grow to fit content
   }, [text]);
 
-  function handleVoice() {
-    setListening((current) => !current); //this is to toggle the listening state, which is used to indicate if the app is currently listening for voice input
-  }
+
   return (
     <>
-      <div className="w-full ml-12 mb-4 px-5 pt-1.5">
-        <div className="mx-auto w-full max-w-175">
-          {/* <QuickActions DefaultMode={DefaultMode} setText={setText} /> */}
+      <div className="w-full  mb-4 px-5 pt-1.5">
+        <div className="mx-auto w-full max-w-[1000px]">
+          <div className="flex flex-wrap items-center gap-2 mb-2 text-sm">
+            <select
+              aria-label="Research mode"
+              className="rounded-lg border border-violet-400/40 px-2 py-1 dark:bg-slate-900"
+              value={mode}
+              disabled={history.busy}
+              onChange={(event) => {
+                localStorage.setItem(
+                  "shuttapy.researchMode",
+                  event.target.value,
+                );
+                dispatch(setMode(event.target.value));
+              }}
+            >
+              <option value="auto">Auto</option>
+              <option value="local">Local only</option>
+              <option value="web">Web search</option>
+              <option value="deep">Deep research</option>
+            </select><ModelSelect history={history}/>
+            <small className="hidden lg:block">
+              {files.length
+                ? "Shared with local model only. Omit secrets."
+                : mode === "local"
+                  ? "Web research off"
+                  : "Public questions may go to search providers"}
+            </small>
+          </div>
+          {fileError && <p role="alert">{fileError}</p>}
           <FilePreview files={files} removeFile={removeFile} />
 
           {/* INPUT ROW: pr-14 leaves room for the chevron */}
@@ -63,7 +90,7 @@ function Composer({
               <input
                 ref={fileRef}
                 type="file"
-                multiple
+                accept=".txt,.md,.js,.jsx,.ts,.tsx,.py,.css,.html,.json,.csv,.log"
                 hidden
                 onChange={handleFileSelect}
               />
@@ -71,7 +98,7 @@ function Composer({
               <button
                 className={`cursor-pointer ${iconBtn}`}
                 onClick={() => fileRef.current?.click()}
-                aria-label="Attach files"
+                title="Attach text file" aria-label="Attach files"
               >
                 <Paperclip size={18} />
               </button>
@@ -79,21 +106,21 @@ function Composer({
               {/* TEXTAREA */}
 
               <textarea
-                ref={taRef}
+                ref={textareaRef}
                 rows={1}
                 value={text}
                 placeholder="Message Shuttapy"
                 aria-label="Message"
                 onChange={(event) => setText(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
+                  if (!event.nativeEvent.isComposing && event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
                     handleSend();
                   }
                 }}
                 className="
                   max-h-50
-                  flex-1 resize-none
+                  min-w-0 flex-1 resize-none
                   border-0
                   overflow-y-auto
                   bg-transparent
@@ -104,42 +131,13 @@ function Composer({
                 "
               />
 
-              {/* MICROPHONE */}
-
-              <button
-                className={`cursor-pointer
-                  ${iconBtn}
-                  ${
-                    listening ? "animate-pulse bg-[#FFD43B] text-[#1D1A3B]" : ""
-                  }
-                `}
-                onClick={handleVoice}
-                aria-label="Voice input"
-              >
-                <Mic size={18} />
-              </button>
-
-              {/* SPEAKER */}
-
-              <button
-                className={`cursor-pointer
-                  ${iconBtn}
-                  ${speak ? "bg-[#ECEAF6] dark:bg-[#14122B]" : ""}
-                `}
-                aria-pressed={speak}
-                onClick={() => setSpeak((current) => !current)}
-                aria-label="Read answers aloud"
-              >
-                <Volume2 size={18} />
-              </button>
-
-              <Dropdown openUp={true} />
-
               {/* SEND */}
               <button
-                onClick={handleSend}
-                disabled={!text.trim()}
-                aria-label="Send message"
+                title={history.streaming?"Stop generation":"Send message"} onClick={history.streaming ? history.stop : handleSend}
+                disabled={!history.streaming && (history.busy || !text.trim())}
+                aria-label={
+                  history.streaming ? "Stop generation" : "Send message"
+                }
                 className={`cursor-pointer
                   grid h-10.5 w-10.5
                   shrink-0 place-items-center
@@ -152,14 +150,14 @@ function Composer({
                   ${focus}
                 `}
               >
-                <ArrowUp size={20} />
+                {history.streaming ? "Stop" : <ArrowUp size={20} />}
               </button>
             </div>
 
             <div className="absolute right-0 z-0 flex items-center justify-center">
               <Button
                 onClick={onScrollToBottom}
-                aria-label="Scroll to bottom"
+                title="Scroll to bottom" aria-label="Scroll to bottom"
                 aria-hidden={!showScrollBtn}
                 tabIndex={showScrollBtn ? 0 : -1}
                 className={`
@@ -176,10 +174,7 @@ function Composer({
               </Button>
             </div>
           </div>
-          {/* | Voxmint digital marketing solutions */}
-          <p className="text-xs text-gray-400 text-center mt-2">
-            2026 &copy; Sanoj Krishnan M{" "}
-          </p>
+          
         </div>
       </div>
     </>

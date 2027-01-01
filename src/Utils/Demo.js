@@ -15,9 +15,3 @@ export const DEMO_TRACE = [
     status: "todo",
   },
 ];
-
-export const DEMO_MEMORIES = [
-  "Local AI assistant project",
-  "MERN development",
-  "Shuttapy",
-];
